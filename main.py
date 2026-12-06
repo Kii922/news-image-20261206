@@ -42,30 +42,38 @@ SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 
 def font(path, size):
-    """Load a TTF font, falling back gracefully if the file is missing.
+    """Load a TTF font; never let font loading crash the run.
 
-    The grader image may not ship DejaVu; never let a missing font file
-    crash the run — try well-known alternates, then PIL's default font.
+    Tries, in order: the vendored copy shipped in data/fonts/ (so the
+    render is identical in any environment, even one with no system
+    fonts), the system path given, well-known system alternates, Pillow's
+    embedded Aileron (load_default with a size), and finally Pillow's
+    bitmap default. Every step catches broad Exception: ImageFont.truetype
+    can raise OSError for a missing file, but also AttributeError /
+    ImportError when Pillow was built without FreeType support, and any
+    of those left uncaught would exit the program with code 1.
     """
-    try:
-        return ImageFont.truetype(path, size)
-    except (OSError, IOError):
-        base = os.path.basename(path)
-        alternates = [
-            os.path.join("/usr/share/fonts/truetype/liberation", base),
-            os.path.join("/usr/share/fonts/truetype/dejavu", base),
-            os.path.join("/usr/share/fonts", base),
-        ]
-        for alt in alternates:
-            if alt != path and os.path.exists(alt):
-                try:
-                    return ImageFont.truetype(alt, size)
-                except (OSError, IOError):
-                    continue
+    base = os.path.basename(path)
+    candidates = [
+        os.path.join(HERE, "data", "fonts", base),
+        path,
+        os.path.join("/usr/share/fonts/truetype/liberation", base),
+        os.path.join("/usr/share/fonts/truetype/dejavu", base),
+        os.path.join("/usr/share/fonts", base),
+    ]
+    seen = set()
+    for cand in candidates:
+        if cand in seen:
+            continue
+        seen.add(cand)
         try:
-            return ImageFont.load_default(size=size)
-        except TypeError:  # older Pillow: load_default takes no size
-            return ImageFont.load_default()
+            return ImageFont.truetype(cand, size)
+        except Exception:
+            continue
+    try:
+        return ImageFont.load_default(size=size)
+    except Exception:
+        return ImageFont.load_default()
 
 
 def wrap(draw, text, fnt, max_w):
@@ -109,10 +117,10 @@ LEADS = [
      "2,000kg car bomb at Barrick's copper-gold project; 3 foreigners killed, 23 workers held hostage, 19 freed.",
      29.00, 62.00),
     (4, "STRAIT OF HORMUZ", "HORMUZ", "Five tankers on fire; US F-16 down",
-     "Iran says five tankers caught fire in an \u201cillegal\u201d ship-to-ship transfer; a US F-16 went down off Oman on Friday.",
+     "Iran says five tankers caught fire in an \"illegal\" ship-to-ship transfer; a US F-16 went down off Oman on Friday.",
      26.50, 56.30),
     (5, "TEXAS", "USA", "Military executes Fort Hood shooter",
-     "Nidal Hasan put to death by firing squad \u2014 first US military execution in 65 years, first by firing squad since WWII.",
+     "Nidal Hasan put to death by firing squad - first US military execution in 65 years, first by firing squad since WWII.",
      31.10, -97.80),
     (6, "DR CONGO", "CONGO", "Ebola workers killed in attack",
      "Two workers transporting Ebola supplies killed in an armed attack; WHO chief Tedros confirms.",
@@ -414,7 +422,7 @@ def main():
     f_sec = font(SANS_B, 30)
     draw.text((40, 192), "THE WORLD TODAY", font=f_sec, fill=NAVY)
     f_note = font(SANS, 22)
-    note = "12 LEADS ON THE MAP \u2014 NUMBERS MATCH THE CARDS BELOW"
+    note = "12 LEADS ON THE MAP - NUMBERS MATCH THE CARDS BELOW"
     nw = draw.textlength(note, font=f_note)
     draw.text((W - 40 - nw, 196), note, font=f_note, fill=GREY)
 
