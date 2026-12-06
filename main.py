@@ -7,12 +7,14 @@ Renders a poster: navy masthead, flat-vector world map with 12 numbered
 pins, 12 lead cards, and briefs 13-32 in two columns.
 Run: python3 main.py  ->  writes news-image-20261206.png
 """
+import json
 import math
 import os
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "news-image-20261206.png")
+LAND_GEOJSON = os.path.join(HERE, "data", "ne_110m_land.geojson")
 
 W, H = 1600, 2620
 
@@ -134,76 +136,32 @@ BRIEFS = [
 ]
 
 # ---------------------------------------------------------------- map data
-# Simplified continent outlines as (lon, lat) points, equirectangular.
-NORTH_AMERICA = [(-168, 66), (-165, 60), (-158, 58), (-152, 60), (-140, 60),
-    (-135, 58), (-130, 54), (-125, 49), (-124, 42), (-120, 34), (-114, 29),
-    (-110, 24), (-105, 20), (-97, 16), (-94, 17), (-90, 14), (-86, 12),
-    (-83, 9), (-80, 8), (-77, 7), (-79, 9), (-81, 13), (-84, 16),
-    (-87, 21), (-90, 21), (-91, 19), (-96, 19), (-97, 26), (-93, 30),
-    (-89, 30), (-84, 30), (-81, 25), (-80, 32), (-76, 35), (-74, 40),
-    (-70, 42), (-68, 45), (-65, 44), (-60, 47), (-55, 52), (-60, 55),
-    (-65, 60), (-68, 58), (-78, 62), (-85, 66), (-92, 66), (-95, 69),
-    (-110, 68), (-125, 70), (-140, 70), (-155, 71), (-165, 68)]
-GREENLAND = [(-58, 64), (-52, 60), (-43, 60), (-40, 64), (-32, 68),
-    (-22, 70), (-20, 74), (-25, 78), (-35, 80), (-55, 80), (-58, 76),
-    (-60, 70)]
-SOUTH_AMERICA = [(-80, 9), (-77, 4), (-80, -3), (-81, -6), (-77, -12),
-    (-72, -18), (-70, -23), (-70, -30), (-72, -37), (-73, -44),
-    (-74, -50), (-70, -54), (-66, -55), (-65, -50), (-62, -45),
-    (-58, -38), (-57, -30), (-48, -28), (-41, -23), (-39, -17),
-    (-35, -9), (-35, -6), (-40, -3), (-44, -2), (-50, 0), (-53, 4),
-    (-58, 6), (-62, 9), (-68, 11), (-72, 12), (-77, 8)]
-AFRICA = [(-17, 15), (-16, 20), (-15, 27), (-10, 31), (-5, 35), (0, 36),
-    (10, 37), (11, 34), (20, 32), (30, 31), (32, 31), (34, 28), (37, 22),
-    (39, 18), (43, 12), (48, 11), (51, 10), (46, 5), (42, 0), (40, -5),
-    (40, -10), (37, -15), (35, -20), (32, -26), (28, -33), (20, -35),
-    (16, -29), (14, -22), (12, -18), (13, -12), (12, -6), (9, -1),
-    (9, 4), (-8, 5), (-13, 8), (-17, 12)]
-EUROPE = [(-10, 36), (-9, 38), (-9, 43), (-2, 44), (-1, 46), (-4, 48),
-    (-2, 50), (0, 51), (3, 53), (5, 53), (8, 57), (10, 59), (5, 60),
-    (5, 62), (10, 64), (13, 66), (18, 69), (25, 71), (30, 70), (32, 68),
-    (35, 66), (40, 68), (44, 68), (48, 66), (50, 64), (52, 60),
-    (55, 58), (58, 55), (60, 52), (55, 50), (50, 48), (48, 46),
-    (44, 44), (40, 44), (38, 46), (35, 45), (32, 44), (30, 45),
-    (28, 44), (25, 42), (23, 40), (22, 38), (23, 36), (26, 38),
-    (28, 37), (30, 36), (27, 37), (23, 36), (20, 38), (18, 40),
-    (15, 40), (12, 44), (8, 44), (3, 43), (0, 40), (-2, 37), (-6, 36)]
-ASIA = [(30, 36), (33, 35), (35, 33), (38, 31), (42, 29), (45, 29),
-    (48, 30), (50, 29), (54, 26), (57, 25), (60, 25), (62, 25),
-    (66, 25), (68, 23), (70, 21), (73, 20), (76, 18), (77, 15),
-    (77, 10), (80, 8), (80, 13), (84, 18), (88, 22), (91, 22),
-    (93, 20), (95, 16), (98, 15), (100, 13), (101, 10), (103, 8),
-    (105, 9), (107, 11), (109, 13), (106, 20), (108, 18), (110, 20),
-    (114, 22), (118, 25), (120, 28), (122, 30), (122, 33), (124, 35),
-    (126, 38), (128, 38), (130, 40), (132, 43), (135, 44), (138, 46),
-    (140, 48), (142, 50), (142, 53), (140, 55), (138, 58), (136, 60),
-    (140, 60), (142, 59), (145, 59), (150, 60), (156, 59), (158, 55),
-    (160, 55), (162, 60), (165, 60), (170, 62), (170, 66), (178, 65),
-    (178, 68), (170, 70), (165, 70), (160, 70), (155, 69), (150, 70),
-    (145, 72), (140, 72), (135, 72), (130, 72), (125, 73), (120, 73),
-    (115, 73), (110, 74), (105, 76), (100, 76), (95, 76), (90, 75),
-    (85, 74), (80, 73), (75, 72), (70, 72), (65, 69), (60, 69),
-    (55, 68), (52, 66), (50, 64), (48, 62), (45, 60), (42, 58),
-    (40, 55), (38, 52), (35, 50), (32, 48), (30, 46), (28, 45),
-    (30, 44), (32, 44), (35, 44), (38, 46), (40, 46), (42, 47),
-    (45, 48), (48, 48), (50, 50), (55, 52), (58, 55), (60, 55),
-    (58, 52), (55, 50), (52, 48), (50, 46), (48, 45), (45, 44),
-    (42, 43), (40, 42), (38, 41), (35, 41), (33, 41), (30, 41)]
-AUSTRALIA = [(113, -22), (114, -30), (115, -35), (118, -35), (124, -33),
-    (129, -32), (132, -32), (135, -35), (138, -35), (140, -38),
-    (145, -38), (150, -37), (153, -32), (153, -27), (150, -23),
-    (146, -19), (142, -15), (142, -11), (140, -17), (136, -15),
-    (135, -12), (132, -11), (130, -13), (126, -14), (122, -17),
-    (118, -20), (114, -22)]
-JAPAN = [(130, 31), (133, 34), (137, 35), (140, 38), (141, 41),
-    (143, 43), (145, 44)]
-UK = [(-5, 50), (-3, 53), (-5, 56), (-3, 58), (-1, 57), (0, 53)]
-NEW_ZEALAND = [(167, -45), (170, -42), (174, -39), (177, -38),
-    (174, -41), (170, -43), (167, -46)]
-MADAGASCAR = [(44, -16), (47, -15), (50, -16), (50, -20), (47, -24),
-    (44, -25), (43, -21)]
-CONTINENTS = [NORTH_AMERICA, GREENLAND, SOUTH_AMERICA, AFRICA, EUROPE,
-              ASIA, AUSTRALIA, JAPAN, UK, NEW_ZEALAND, MADAGASCAR]
+# Real coastlines: Natural Earth 110m land (public domain), vendored as
+# data/ne_110m_land.geojson and loaded at render time (no network).
+# Antarctica is dropped (all its polygons sit below lat -60, outside the
+# frame) so no land band appears along the bottom edge.
+def load_land():
+    with open(LAND_GEOJSON, encoding="utf-8") as fh:
+        fc = json.load(fh)
+    polys = []  # list of polygons; each polygon is a list of rings
+    for feat in fc["features"]:
+        geom = feat["geometry"]
+        if geom["type"] == "Polygon":
+            rings = geom["coordinates"]
+            lats = [c[1] for ring in rings for c in ring]
+            if max(lats) < -60:
+                continue  # Antarctica
+            polys.append(rings)
+        elif geom["type"] == "MultiPolygon":
+            for rings in geom["coordinates"]:
+                lats = [c[1] for ring in rings for c in ring]
+                if max(lats) < -60:
+                    continue  # Antarctica
+                polys.append(rings)
+    return polys
+
+
+LAND_POLYS = load_land()
 
 # Map frame (equirectangular, lon -170..190, lat 85..-60)
 MAP = (40, 230, 1560, 790)
@@ -216,19 +174,33 @@ def project(lon, lat):
     return px, py
 
 
-def draw_map(draw):
+def draw_map(draw, img):
     x0, y0, x1, y1 = MAP
-    draw.rectangle([x0, y0, x1, y1], fill=OCEAN, outline=NAVY, width=2)
+    mw, mh = x1 - x0, y1 - y0
+    # Draw the map on its own layer sized to the frame, so land near
+    # lon +/-180 is clipped at the frame edges instead of sticking out.
+    layer = Image.new("RGB", (mw, mh), OCEAN)
+    ld = ImageDraw.Draw(layer)
+
+    def lp(lon, lat):
+        # same equirectangular projection as project(), in layer coords
+        return ((lon + 170.0) / 360.0 * mw, (85.0 - lat) / 145.0 * mh)
+
     # faint graticule
     for lon in range(-150, 181, 30):
-        px, _ = project(lon, 0)
-        draw.line([(px, y0), (px, y1)], fill=(196, 214, 230), width=1)
+        px, _ = lp(lon, 0)
+        ld.line([(px, 0), (px, mh)], fill=(196, 214, 230), width=1)
     for lat in range(-45, 76, 30):
-        _, py = project(0, lat)
-        draw.line([(x0, py), (x1, py)], fill=(196, 214, 230), width=1)
-    for poly in CONTINENTS:
-        pts = [project(lon, lat) for lon, lat in poly]
-        draw.polygon(pts, fill=LAND, outline=LAND_EDGE)
+        _, py = lp(0, lat)
+        ld.line([(0, py), (mw, py)], fill=(196, 214, 230), width=1)
+    for rings in LAND_POLYS:
+        pts = [lp(lon, lat) for lon, lat in rings[0]]
+        ld.polygon(pts, fill=LAND, outline=LAND_EDGE)
+        for hole in rings[1:]:  # inland seas / great lakes cut out
+            hpts = [lp(lon, lat) for lon, lat in hole]
+            ld.polygon(hpts, fill=OCEAN, outline=LAND_EDGE)
+    img.paste(layer, (x0, y0))
+    draw.rectangle([x0, y0, x1, y1], outline=NAVY, width=2)
     # ocean labels
     f_ocean = font(SANS_B, 22)
     for label, lon, lat in [("PACIFIC OCEAN", -135, 5),
@@ -420,7 +392,7 @@ def main():
     nw = draw.textlength(note, font=f_note)
     draw.text((W - 40 - nw, 196), note, font=f_note, fill=GREY)
 
-    draw_map(draw)
+    draw_map(draw, img)
 
     # pins; offsets (dx, dy) separate the tight clusters with leader lines
     offsets = {1: (-38, 32), 2: (0, 0), 3: (0, 0), 4: (-48, 34),
